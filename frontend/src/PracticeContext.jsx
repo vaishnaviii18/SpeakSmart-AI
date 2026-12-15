@@ -68,6 +68,8 @@ export function PracticeProvider({ children }) {
   const [transcript, setTranscript] = useState('')
   const [transcriptionError, setTranscriptionError] = useState('')
   const [isTranscribing, setIsTranscribing] = useState(false)
+  const [speechWords, setSpeechWords] = useState([]) // word timings for pause detection
+  const [speechDuration, setSpeechDuration] = useState(0)
 
   // Feedback
   const [feedback, setFeedback] = useState(null)
@@ -183,6 +185,8 @@ export function PracticeProvider({ children }) {
       setRecordingError('')
       setTranscriptionError('')
       setTranscript('')
+      setSpeechWords([])
+      setSpeechDuration(0)
       setAudioBlob(null)
       setFeedback(null)
       setFeedbackError('')
@@ -287,6 +291,8 @@ export function PracticeProvider({ children }) {
     setIsTranscribing(true)
     setTranscriptionError('')
     setTranscript('')
+    setSpeechWords([])
+    setSpeechDuration(0)
     setFeedback(null)
 
     try {
@@ -306,6 +312,18 @@ export function PracticeProvider({ children }) {
       )
 
       setTranscript(response.data.transcript || '')
+
+      // Keep only what the analysis needs from each word.
+      setSpeechWords(
+        Array.isArray(response.data.words)
+          ? response.data.words.map((item) => ({
+              word: item.word,
+              start: item.start,
+              end: item.end,
+            }))
+          : []
+      )
+      setSpeechDuration(Number(response.data.duration) || 0)
 
       if (!response.data.transcript?.trim()) {
         setTranscriptionError(
@@ -339,6 +357,9 @@ export function PracticeProvider({ children }) {
     try {
       const response = await axios.post(`${API_URL}/api/feedback/analyze`, {
         transcript,
+        documentText: extractedText,
+        words: speechWords,
+        durationSeconds: speechDuration || durationSeconds,
       })
 
       const result = response.data.feedback
@@ -358,7 +379,8 @@ export function PracticeProvider({ children }) {
         totalFillers: result.totalFillers,
         wpm,
         durationSeconds,
-        score: calculateScore(result, wpm),
+        // Use the deeper score when available, otherwise the basic one.
+        score: result.advanced?.score ?? calculateScore(result, wpm),
       }
 
       setLastResult({ ...entry, feedback: result })
@@ -388,6 +410,8 @@ export function PracticeProvider({ children }) {
     setAudioBlob(null)
     setAudioURL(null)
     setTranscript('')
+    setSpeechWords([])
+    setSpeechDuration(0)
     setTranscriptionError('')
     setFeedback(null)
     setFeedbackError('')

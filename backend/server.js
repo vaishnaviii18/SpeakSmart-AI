@@ -12,6 +12,10 @@ const toFile = OpenAIModule.toFile || OpenAI.toFile
 
 const app = express()
 const { analyzeSpeech } = require('./feedback')
+const {
+  analyzeSpeech: analyzeAdvanced,
+  makeGroqAsk,
+} = require('./analyze.cjs')
 const PORT = process.env.PORT || 5000
 
 // Groq transcription settings (Groq's API works with the openai package)
@@ -92,7 +96,8 @@ const handleAudioUpload = (req, res, next) => {
 }
 
 app.use(cors())
-app.use(express.json())
+// Larger limit: the analysis request carries the document text and word timings.
+app.use(express.json({ limit: '5mb' }))
 
 // Home route
 app.get('/', (req, res) => {
@@ -285,9 +290,9 @@ app.post('/api/audio/transcribe', handleAudioUpload, async (req, res) => {
   }
 })
 
-app.post('/api/feedback/analyze', (req, res) => {
+app.post('/api/feedback/analyze', async (req, res) => {
   try {
-    const { transcript } = req.body
+    const { transcript, documentText, words, durationSeconds } = req.body
 
     if (typeof transcript !== 'string' || !transcript.trim()) {
       return res.status(400).json({
@@ -296,7 +301,25 @@ app.post('/api/feedback/analyze', (req, res) => {
       })
     }
 
+    // Existing basic feedback (word count, fillers, sentence length).
     const feedback = analyzeSpeech(transcript)
+
+    // Deeper analysis: pauses, repetition, grammar and topic match.
+    // If anything goes wrong here, the basic feedback is still returned.
+    try {
+      const askAI = makeGroqAsk(process.env.GROQ_API_KEY)
+
+      feedback.advanced = await analyzeAdvanced({
+        transcript,
+        documentText: typeof documentText === 'string' ? documentText : '',
+        words: Array.isArray(words) ? words : [],
+        durationSeconds: Number(durationSeconds) || 0,
+        fillerCount: feedback.totalFillers,
+        askAI,
+      })
+    } catch (advancedError) {
+      console.error('Advanced analysis error:', advancedError.message)
+    }
 
     return res.status(200).json({
       status: 'success',

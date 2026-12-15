@@ -143,6 +143,13 @@ export default function Results() {
   const maxFiller = fillerList.length ? fillerList[0][1] : 1
   const improvements = buildImprovements(result)
   const suggestions = result.feedback?.suggestions || []
+  const advanced = result.feedback?.advanced
+  const topicLevel =
+    advanced?.topicMatch?.warning === 'off-topic'
+      ? 'high'
+      : advanced?.topicMatch?.warning === 'partial'
+        ? 'medium'
+        : 'good'
 
   return (
     <div className="ss-page">
@@ -168,8 +175,8 @@ export default function Results() {
         <div>
           <h2>{scoreLabel(result.score)}</h2>
           <p className="ss-card-sub" style={{ maxWidth: 420 }}>
-            Your practice score combines filler words, speaking pace and
-            sentence length.
+            Your practice score combines filler words, pace, pauses, repeated
+            words, grammar and how well you covered your document.
           </p>
         </div>
       </section>
@@ -246,6 +253,132 @@ export default function Results() {
           ))}
         </div>
       </section>
+
+      {advanced && (
+        <>
+          {advanced.topicMatch && (
+            <section className="ss-glass">
+              <h2>Topic match</h2>
+              <p className="ss-card-sub">
+                How well your speech covered your uploaded document.
+              </p>
+
+              <div className="ss-tip">
+                <span className={`ss-badge ss-badge-${topicLevel}`}>
+                  {advanced.topicMatch.score}%
+                </span>
+                <p>
+                  {advanced.topicMatch.warning === 'off-topic'
+                    ? 'You mostly spoke about something other than your document.'
+                    : advanced.topicMatch.warning === 'partial'
+                      ? 'You covered some of your document but missed important points.'
+                      : 'You stayed on topic and covered your document well.'}
+                </p>
+              </div>
+
+              {advanced.topicMatch.covered?.length > 0 && (
+                <p className="ss-card-sub" style={{ marginTop: 10 }}>
+                  <strong>Covered:</strong>{' '}
+                  {advanced.topicMatch.covered.join(', ')}
+                </p>
+              )}
+
+              {advanced.topicMatch.missed?.length > 0 && (
+                <p className="ss-card-sub" style={{ marginTop: 6 }}>
+                  <strong>Missed:</strong>{' '}
+                  {advanced.topicMatch.missed.join(', ')}
+                </p>
+              )}
+            </section>
+          )}
+
+          <section className="ss-grid-2">
+            <div className="ss-glass">
+              <h2>Pauses</h2>
+
+              {!advanced.pauses?.available ? (
+                <p className="ss-card-sub" style={{ marginTop: 12 }}>
+                  Pause detection needs word timings from the recording.
+                </p>
+              ) : advanced.pauses.count === 0 ? (
+                <p className="ss-card-sub" style={{ marginTop: 12 }}>
+                  No long pauses found. Your flow was steady.
+                </p>
+              ) : (
+                <>
+                  <p className="ss-card-sub" style={{ marginTop: 12 }}>
+                    {advanced.pauses.count} pause
+                    {advanced.pauses.count > 1 ? 's' : ''} of 1 second or
+                    more. The longest:
+                  </p>
+                  {advanced.pauses.longest.map((pause, index) => (
+                    <div className="ss-tip" key={index}>
+                      <span className="ss-badge ss-badge-medium">
+                        {pause.seconds}s
+                      </span>
+                      <p>
+                        After &ldquo;{pause.afterWord}&rdquo; at {pause.atSecond}s
+                      </p>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+
+            <div className="ss-glass">
+              <h2>Repeated words</h2>
+
+              {advanced.repetitions?.count > 0 ? (
+                <>
+                  <p className="ss-card-sub" style={{ marginTop: 12 }}>
+                    You repeated words or phrases {advanced.repetitions.count}{' '}
+                    time{advanced.repetitions.count > 1 ? 's' : ''}:
+                  </p>
+                  {advanced.repetitions.examples.map((item, index) => (
+                    <div className="ss-tip" key={index}>
+                      <span className="ss-badge ss-badge-medium">
+                        {item.type}
+                      </span>
+                      <p>&ldquo;{item.text}&rdquo;</p>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <p className="ss-card-sub" style={{ marginTop: 12 }}>
+                  No repeated words found. Nice and smooth.
+                </p>
+              )}
+            </div>
+          </section>
+
+          {advanced.grammar?.available && (
+            <section className="ss-glass">
+              <h2>Grammar check</h2>
+
+              {advanced.grammar.issues.length === 0 ? (
+                <p className="ss-card-sub" style={{ marginTop: 12 }}>
+                  No grammar problems found. Well spoken.
+                </p>
+              ) : (
+                advanced.grammar.issues.map((issue, index) => (
+                  <div className="ss-tip" key={index}>
+                    <span className="ss-badge ss-badge-medium">Fix</span>
+                    <div>
+                      <strong style={{ color: '#1e1b4b' }}>
+                        &ldquo;{issue.original}&rdquo; &rarr; &ldquo;
+                        {issue.suggestion}&rdquo;
+                      </strong>
+                      {issue.reason && (
+                        <p className="ss-card-sub">{issue.reason}</p>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
+          )}
+        </>
+      )}
 
       {suggestions.length > 0 && (
         <section className="ss-glass">

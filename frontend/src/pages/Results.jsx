@@ -302,22 +302,31 @@ export default function Results() {
                 </p>
               ) : advanced.pauses.count === 0 ? (
                 <p className="ss-card-sub" style={{ marginTop: 12 }}>
-                  No long pauses found. Your flow was steady.
+                  No pauses in the middle of sentences. Your flow was steady.
+                  {advanced.pauses.naturalCount > 0 &&
+                    ` (${advanced.pauses.naturalCount} natural pause${
+                      advanced.pauses.naturalCount > 1 ? 's' : ''
+                    } between sentences, which is good.)`}
                 </p>
               ) : (
                 <>
                   <p className="ss-card-sub" style={{ marginTop: 12 }}>
                     {advanced.pauses.count} pause
-                    {advanced.pauses.count > 1 ? 's' : ''} of 1 second or
-                    more. The longest:
+                    {advanced.pauses.count > 1 ? 's' : ''} in the middle of a
+                    sentence (0.6s or more). The longest:
                   </p>
                   {advanced.pauses.longest.map((pause, index) => (
                     <div className="ss-tip" key={index}>
-                      <span className="ss-badge ss-badge-medium">
+                      <span
+                        className={`ss-badge ss-badge-${
+                          pause.severity === 'long' ? 'high' : 'medium'
+                        }`}
+                      >
                         {pause.seconds}s
                       </span>
                       <p>
-                        After &ldquo;{pause.afterWord}&rdquo; at {pause.atSecond}s
+                        Between &ldquo;{pause.afterWord}&rdquo; and &ldquo;
+                        {pause.beforeWord}&rdquo; at {pause.atSecond}s
                       </p>
                     </div>
                   ))}
@@ -339,7 +348,12 @@ export default function Results() {
                       <span className="ss-badge ss-badge-medium">
                         {item.type}
                       </span>
-                      <p>&ldquo;{item.text}&rdquo;</p>
+                      <p>
+                        &ldquo;{item.text}&rdquo;
+                        {item.at !== null && item.at !== undefined
+                          ? ` at ${item.at}s`
+                          : ''}
+                      </p>
                     </div>
                   ))}
                 </>
